@@ -225,7 +225,7 @@ bool GraphicsSystem::Initialize(const GraphicsInitDesc& desc) {
 
 bool GraphicsSystem::Finalize() {
 	if (directX_) {
-		directX_->WaitIdle();
+		directX_->WaitIdleAndReleaseFrameResources();
 	}
 	ModelSystem::Internal::ResetModelManager();
 	FontSystem::Internal::ResetFontManager();

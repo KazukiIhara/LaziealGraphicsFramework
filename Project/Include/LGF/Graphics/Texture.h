@@ -2,12 +2,14 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 
 struct ID3D12Resource;
 
 namespace LGF {
 	class SkyboxSystem;
 	class Renderer3D;
+	struct RenderPassTargetResource;
 
 	enum class TextureDimension : uint8_t {
 		Auto,
@@ -57,6 +59,7 @@ namespace LGF {
 		uint32_t srvIndex_ = UINT32_MAX;
 		bool isCubeMap_ = false;
 		ID3D12Resource* resource_ = nullptr;
+		std::shared_ptr<RenderPassTargetResource> renderTarget_;
 	};
 
 }

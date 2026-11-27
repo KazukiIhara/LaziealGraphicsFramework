@@ -219,6 +219,7 @@ std::shared_ptr<RenderPassTargetResource> Renderer3D::CreateRenderTarget(
 	texture.srvIndex_ = target->output->GetSRVIndex();
 	texture.resource_ = target->output->GetResource();
 	texture.isCubeMap_ = false;
+	texture.renderTarget_ = target;
 	renderTargets_.push_back(target);
 	return target;
 }
@@ -240,6 +241,7 @@ void Renderer3D::BeginRenderPass(RenderTargetTexture& renderTarget, const Render
 			static_cast<float>(renderTarget.resource_->width) /
 			static_cast<float>(renderTarget.resource_->height);
 	}
+	context_.directX.KeepAliveForCurrentFrame(renderTarget.resource_);
 	renderPassCommands_.push_back({
 		.target = renderTarget.resource_,
 		.camera = renderPassCamera,
@@ -280,6 +282,7 @@ void Renderer3D::InitializePendingRenderTargets() {
 			continue;
 		}
 		if (!target->isOutputInitialized) {
+			context_.directX.KeepAliveForCurrentFrame(target);
 			target->output->Transition(commandList, D3D12_RESOURCE_STATE_RENDER_TARGET);
 			target->output->Clear(commandList);
 			target->output->Transition(commandList, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
@@ -351,6 +354,7 @@ void Renderer3D::AddBillboard(const Billboard3D& billboard, const Vector4& color
 	if (texture.isCubeMap_) {
 		throw std::invalid_argument("Billboard3D requires a 2D texture.");
 	}
+	context_.directX.KeepAliveForCurrentFrame(texture.renderTarget_);
 	ParticleBillboardForGPU data{};
 	data.position = billboard.position;
 	data.rotation = billboard.rotation;
@@ -744,6 +748,11 @@ void Renderer3D::ApplyMaterial(InstanceData3D& instance, const Material3D& mater
 	if (material.occlusionTexture.isCubeMap_) {
 		throw std::invalid_argument("Material3D occlusionTexture must be a Texture2D.");
 	}
+	context_.directX.KeepAliveForCurrentFrame(material.baseColorTexture.renderTarget_);
+	context_.directX.KeepAliveForCurrentFrame(material.normalTexture.renderTarget_);
+	context_.directX.KeepAliveForCurrentFrame(material.metallicRoughnessTexture.renderTarget_);
+	context_.directX.KeepAliveForCurrentFrame(material.occlusionTexture.renderTarget_);
+
 	instance.baseColor = material.color;
 	instance.textureIndex = material.baseColorTexture.srvIndex_;
 	instance.normalTextureIndex = material.normalTexture.srvIndex_;

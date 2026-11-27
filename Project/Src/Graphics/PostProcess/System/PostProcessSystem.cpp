@@ -207,7 +207,7 @@ PostProcessProfileHandle PostProcessSystem::CreateProfile(const std::filesystem:
 		return {};
 	}
 
-	auto profile = std::make_unique<ProfileInstance>();
+	auto profile = std::make_shared<ProfileInstance>();
 	profile->name = std::move(data.name);
 	const auto toneMappingDefinitionIterator = toneMappingDefinitions_.find(data.toneMapping.method);
 	assert(toneMappingDefinitionIterator != toneMappingDefinitions_.end());
@@ -495,7 +495,12 @@ bool PostProcessSystem::Execute() {
 		return false;
 	}
 	ProfileInstance* profile = FindProfile(activeProfile_);
-	return profile ? ExecuteProfile(*profile) : ExecuteFallback();
+	if (!profile) {
+		return ExecuteFallback();
+	}
+
+	directX_.KeepAliveForCurrentFrame(profiles_[activeProfile_.index].instance);
+	return ExecuteProfile(*profile);
 }
 
 bool PostProcessSystem::ExecuteProfile(ProfileInstance& profile) {

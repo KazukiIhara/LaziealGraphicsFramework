@@ -366,10 +366,18 @@ void ModelDrawer3D::AddModel(
 		resourceKey,
 		batches_.size());
 	if (inserted) {
-		batches_.push_back({
-			.resource = resource,
-			.animator = animator,
-			.renderPassIndex = renderPassIndex });
+		try {
+			auto& directX = GetContext().directX;
+			directX.KeepAliveForCurrentFrame(resource);
+			directX.KeepAliveForCurrentFrame(animator);
+			batches_.push_back({
+				.resource = resource,
+				.animator = animator,
+				.renderPassIndex = renderPassIndex });
+		} catch (...) {
+			batchIndices_.erase(batchIt);
+			throw;
+		}
 	}
 
 	ModelBatch& batch = batches_[batchIt->second];

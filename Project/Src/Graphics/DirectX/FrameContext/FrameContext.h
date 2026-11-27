@@ -3,6 +3,8 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
+#include <vector>
 
 #include <d3d12.h>
 
@@ -16,6 +18,7 @@ namespace LGF {
 	struct FrameContext {
 		ComPtr<ID3D12CommandAllocator> commandAllocator;
 		uint64_t fenceValue = 0u;
+		std::vector<std::shared_ptr<const void>> retainedResources;
 	};
 
 	class FrameBufferedUploadBuffer {

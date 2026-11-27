@@ -90,6 +90,8 @@ namespace LGF {
 		void EndFrame();
 		void Finalize();
 		void WaitIdle();
+		void WaitIdleAndReleaseFrameResources();
+		void KeepAliveForCurrentFrame(std::shared_ptr<const void> resource);
 		bool Resize(uint32_t width, uint32_t height);
 		uint32_t GetRenderWidth() const;
 		uint32_t GetRenderHeight() const;

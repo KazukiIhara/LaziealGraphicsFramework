@@ -287,6 +287,7 @@ void Renderer2D::ApplyMaterial(InstanceData2D& instance, const Material2D& mater
 		throw std::invalid_argument("Material2D baseColorTexture must be a Texture2D.");
 	}
 
+	context_.directX.KeepAliveForCurrentFrame(material.baseColorTexture.renderTarget_);
 	instance.baseColor = material.color;
 	instance.textureIndex = material.baseColorTexture.srvIndex_;
 	instance.uvScale = material.uvScale;

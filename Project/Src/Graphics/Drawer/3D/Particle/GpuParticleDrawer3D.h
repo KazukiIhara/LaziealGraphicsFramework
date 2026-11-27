@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <unordered_map>
 #include <vector>
 
 namespace LGF {
@@ -110,6 +111,7 @@ namespace LGF {
 			uint32_t aliveCountUavIndex{};
 			uint32_t drawArgumentUavIndex{};
 			std::vector<GpuParticleSpawnBatch3D> spawnBatches;
+			std::unordered_map<uint32_t, std::shared_ptr<RenderPassTargetResource>> renderTargets;
 			GpuParticleStatistics3D latestStatistics{};
 			bool needsInitialization = true;
 			bool drawArgumentsInitialized{};

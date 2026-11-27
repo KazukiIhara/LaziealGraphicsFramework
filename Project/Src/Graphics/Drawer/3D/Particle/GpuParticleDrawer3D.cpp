@@ -187,6 +187,7 @@ namespace LGF {
 			return false;
 		}
 		world->spawnBatches.clear();
+		world->renderTargets.clear();
 		world->latestStatistics = {};
 		world->needsInitialization = true;
 		return true;
@@ -328,6 +329,10 @@ namespace LGF {
 		auto* spawnData = reinterpret_cast<SpawnBatchForGPU*>(world.spawnResources.GetMappedData(frameIndex));
 		for (std::size_t i = 0u; i < world.spawnBatches.size(); ++i) {
 			const GpuParticleSpawnBatch3D& source = world.spawnBatches[i];
+			// 生成された粒子は、後続フレームでもテクスチャのSRVを参照する。
+			if (source.count != 0u && source.texture.renderTarget_) {
+				world.renderTargets.try_emplace(source.texture.srvIndex_, source.texture.renderTarget_);
+			}
 			SpawnBatchForGPU& destination = spawnData[i];
 			destination.position = source.position;
 			destination.minimumLifetime = source.minimumLifetime;
@@ -514,6 +519,9 @@ namespace LGF {
 	}
 
 	void GpuParticleDrawer3D::DispatchDraw(World& world) {
+		for (const auto& entry : world.renderTargets) {
+			context_.directX.KeepAliveForCurrentFrame(entry.second);
+		}
 		auto* commandList = context_.directX.GetCommandList6();
 		auto* views = context_.directX.GetResMgr().srvuav;
 		commandList->SetGraphicsRootSignature(drawPipeline_->GetRootSignature());

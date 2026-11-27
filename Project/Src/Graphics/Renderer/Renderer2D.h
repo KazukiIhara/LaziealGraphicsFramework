@@ -63,7 +63,7 @@ namespace LGF {
 		bool AddSceneTransition(const SceneTransitionDrawDesc& desc);
 
 	private:
-		static void ApplyMaterial(InstanceData2D& instance, const Material2D& material);
+		void ApplyMaterial(InstanceData2D& instance, const Material2D& material);
 		void DrawSceneTransition();
 
 		// 参照

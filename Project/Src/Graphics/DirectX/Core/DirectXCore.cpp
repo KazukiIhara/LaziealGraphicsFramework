@@ -3,6 +3,7 @@
 #include <cassert>
 #include <cmath>
 #include <cstring>
+#include <utility>
 #include <vector>
 
 #include "Graphics/DirectX/Device/Device.h"
@@ -187,6 +188,7 @@ bool DirectXCore::BeginFrame() {
 	currentFrameContextIndex_ = multiFrameContextEnabled_ ? backBufferIndex : 0u;
 	FrameContext& frameContext = command_->GetFrameContext(currentFrameContextIndex_);
 	fence_->Wait(frameContext.fenceValue);
+	frameContext.retainedResources.clear();
 	command_->BeginFrame(currentFrameContextIndex_);
 	swapChain_->BeginFrame();
 	linearFogData_ = {};
@@ -533,7 +535,7 @@ void DirectXCore::EndFrame() {
 }
 
 void DirectXCore::Finalize() {
-	WaitIdle();
+	WaitIdleAndReleaseFrameResources();
 	if (renderTextureManager_) {
 		renderTextureManager_->Finalize();
 	}
@@ -607,6 +609,21 @@ uint32_t DirectXCore::GetFrameContextCountInUse() const {
 void DirectXCore::WaitIdle() {
 	if (fence_ && fence_->IsInitialized()) {
 		fence_->WaitIdle();
+	}
+}
+
+void DirectXCore::WaitIdleAndReleaseFrameResources() {
+	WaitIdle();
+	if (command_) {
+		for (uint32_t frameIndex = 0u; frameIndex < kFrameContextCount; ++frameIndex) {
+			command_->GetFrameContext(frameIndex).retainedResources.clear();
+		}
+	}
+}
+
+void DirectXCore::KeepAliveForCurrentFrame(std::shared_ptr<const void> resource) {
+	if (resource) {
+		command_->GetFrameContext(currentFrameContextIndex_).retainedResources.push_back(std::move(resource));
 	}
 }
 

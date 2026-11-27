@@ -74,7 +74,7 @@ namespace LGF {
 		};
 
 		struct ProfileSlot {
-			std::unique_ptr<ProfileInstance> instance;
+			std::shared_ptr<ProfileInstance> instance;
 			uint32_t generation = 1u;
 		};
 
