@@ -31,6 +31,10 @@ namespace LGF {
 		Vector2 size{};
 		Vector2 uvScale{ 1.0f, 1.0f };
 		Vector2 uvOffset{};
+		/// <summary>ラジアンで指定する回転角。画面上では正の角度が時計回り。</summary>
+		float rotation{};
+		/// <summary>画像の左上を (0, 0)、右下を (1, 1) とした回転の基準点。</summary>
+		Vector2 pivot{ 0.5f, 0.5f };
 	};
 
 }

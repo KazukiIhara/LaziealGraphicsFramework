@@ -9,6 +9,7 @@
 
 #include "LGF/Math/MathTypes.h"
 #include "LGF/Graphics/SceneTransition.h"
+#include "LGF/Graphics/Rect2D.h"
 
 #include "Graphics/Graphics2DContext.h"
 
@@ -42,11 +43,13 @@ namespace LGF {
 		void EndFrame() override;
 		void Finalize() override;
 
+		bool SetDrawingViewport(const Rect2D& viewport, const Vector2& logicalSize);
+
 		// 各Drawerに描画コマンドを積む関数群
 
 		void AddTriangle(const Triangle2D& triangle, const Material2D& material);
 
-		void AddRect(const Rect2D& rect, const Material2D& material);
+		void AddRect(const Rect2D& rect, const Material2D& material, float rotation = 0.0f, const Vector2& pivot = {});
 
 		void AddCircle(const Circle2D& circle, const Material2D& material);
 
@@ -63,6 +66,8 @@ namespace LGF {
 		bool AddSceneTransition(const SceneTransitionDrawDesc& desc);
 
 	private:
+		Vector2 GetDrawingSize() const;
+		Vector2 ScreenToClipSpace(const Vector2& screenPosition) const;
 		void ApplyMaterial(InstanceData2D& instance, const Material2D& material);
 		void DrawSceneTransition();
 
@@ -80,6 +85,9 @@ namespace LGF {
 		SceneTransitionDrawDesc sceneTransition_;
 		FrameBufferedUploadBuffer sceneTransitionResources_;
 		bool hasSceneTransition_ = false;
+		Rect2D viewport_{};
+		Vector2 logicalSize_{};
+		bool hasViewport_ = false;
 	};
 
 }

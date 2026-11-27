@@ -71,6 +71,11 @@ void LGF::Graphics2D::SetCamera(const Camera2D& camera) {
 	g_camera2DSystem->SetCamera(camera);
 }
 
+bool LGF::Graphics2D::SetDrawingViewport(const Rect2D& viewport, const Vector2& logicalSize) {
+	assert(g_renderer2D != nullptr);
+	return g_renderer2D->SetDrawingViewport(viewport, logicalSize);
+}
+
 void LGF::Graphics2D::Draw(const Triangle2D& triangle, const Vector4& color) {
 	Draw(triangle, Material2D{ .color = color });
 }
@@ -117,12 +122,17 @@ void LGF::Graphics2D::Draw(const RoundRect2D& roundRect, const Material2D& mater
 }
 
 void LGF::Graphics2D::Draw(const Sprite& sprite, const Vector4& color) {
-	Draw(Rect2D{ sprite.leftTop, sprite.size }, Material2D{
-		.color = color,
-		.baseColorTexture = sprite.texture,
-		.uvScale = sprite.uvScale,
-		.uvOffset = sprite.uvOffset,
-	});
+	assert(g_renderer2D != nullptr);
+	g_renderer2D->AddRect(
+		Rect2D{ sprite.leftTop, sprite.size },
+		Material2D{
+			.color = color,
+			.baseColorTexture = sprite.texture,
+			.uvScale = sprite.uvScale,
+			.uvOffset = sprite.uvOffset,
+		},
+		sprite.rotation,
+		sprite.pivot);
 }
 
 bool LGF::Graphics2D::DrawSceneTransition(const SceneTransitionDrawDesc& desc) {

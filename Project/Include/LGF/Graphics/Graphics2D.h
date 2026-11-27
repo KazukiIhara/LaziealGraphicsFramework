@@ -7,6 +7,7 @@
 namespace LGF {
 
 	class Camera2D;
+	struct Vector2;
 	struct Material2D;
 	struct SceneTransitionDrawDesc;
 
@@ -33,6 +34,9 @@ namespace LGF {
 		/// 使用するカメラをセットする
 		/// </summary>
 		void SetCamera(const Camera2D& camera);
+
+		/// <summary>そのフレームの2D描画を指定領域に収める。描画を登録する前に呼ぶ。</summary>
+		bool SetDrawingViewport(const Rect2D& viewport, const Vector2& logicalSize);
 
 		/// <summary>
 		/// 三角形描画

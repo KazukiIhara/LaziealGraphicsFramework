@@ -1,6 +1,7 @@
 #include "Renderer2D.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cmath>
 #include <cstring>
@@ -24,6 +25,8 @@
 #include "LGF/Graphics/Rect2D.h"
 #include "LGF/Graphics/RoundRect2D.h"
 #include "LGF/Graphics/Triangle2D.h"
+#include "LGF/Math/Functions/MatrixMath.h"
+#include "LGF/Math/Functions/TransformMath.h"
 
 using namespace LGF;
 
@@ -38,16 +41,6 @@ namespace {
 		Vector4 screen{};
 	};
 	static_assert(sizeof(SceneTransitionParametersForGPU) == 112u);
-
-	Vector2 ScreenToClipSpace(const Vector2& screenPosition) {
-		const float width = static_cast<float>(Graphics2D::GetWindowWidth());
-		const float height = static_cast<float>(Graphics2D::GetWindowHeight());
-
-		return {
-			(screenPosition.x / width) * 2.0f - 1.0f,
-			1.0f - (screenPosition.y / height) * 2.0f
-		};
-	}
 
 }
 
@@ -81,16 +74,66 @@ bool Renderer2D::Initialize() {
 
 void Renderer2D::BeginFrame() {
 	hasSceneTransition_ = false;
+	hasViewport_ = false;
 	for (const auto& drawer : drawerList_) {
 		drawer->BeginFrame();
 	}
 }
 
 void Renderer2D::EndFrame() {
+	if (hasViewport_) {
+		const auto& [origin, size] = viewport_;
+		const D3D12_VIEWPORT viewport{ origin.x, origin.y, size.x, size.y, 0.0f, 1.0f };
+		const D3D12_RECT scissor{
+			static_cast<LONG>(std::ceil(origin.x)),
+			static_cast<LONG>(std::ceil(origin.y)),
+			static_cast<LONG>(std::floor(origin.x + size.x)),
+			static_cast<LONG>(std::floor(origin.y + size.y)),
+		};
+		auto* commandList = context_.directX.GetCommandList();
+		commandList->RSSetViewports(1u, &viewport);
+		commandList->RSSetScissorRects(1u, &scissor);
+	}
 	for (const auto& drawer : drawerList_) {
 		drawer->EndFrame();
 	}
+	if (hasViewport_) {
+		context_.directX.SetViewportAndScissor(Graphics2D::GetWindowWidth(), Graphics2D::GetWindowHeight());
+	}
 	DrawSceneTransition();
+}
+
+bool Renderer2D::SetDrawingViewport(const Rect2D& viewport, const Vector2& logicalSize) {
+	const auto& [origin, size] = viewport;
+	if (!(origin.x >= 0.0f && origin.y >= 0.0f && size.x >= 2.0f && size.y >= 2.0f &&
+		origin.x + size.x <= static_cast<float>(Graphics2D::GetWindowWidth()) &&
+		origin.y + size.y <= static_cast<float>(Graphics2D::GetWindowHeight()) &&
+		logicalSize.x > 0.0f && logicalSize.y > 0.0f &&
+		std::isfinite(logicalSize.x) && std::isfinite(logicalSize.y))) {
+		return false;
+	}
+	viewport_ = viewport;
+	logicalSize_ = logicalSize;
+	hasViewport_ = true;
+	return true;
+}
+
+Vector2 Renderer2D::GetDrawingSize() const {
+	if (hasViewport_) {
+		return logicalSize_;
+	}
+	return {
+		static_cast<float>(Graphics2D::GetWindowWidth()),
+		static_cast<float>(Graphics2D::GetWindowHeight()),
+	};
+}
+
+Vector2 Renderer2D::ScreenToClipSpace(const Vector2& screenPosition) const {
+	const Vector2 size = GetDrawingSize();
+	return {
+		(screenPosition.x / size.x) * 2.0f - 1.0f,
+		1.0f - (screenPosition.y / size.y) * 2.0f,
+	};
 }
 
 void Renderer2D::Finalize() {
@@ -113,7 +156,7 @@ void Renderer2D::AddTriangle(const Triangle2D& triangle, const Material2D& mater
 	triangleDrawer_->AddTriangle(data);
 }
 
-void Renderer2D::AddRect(const Rect2D& rect, const Material2D& material) {
+void Renderer2D::AddRect(const Rect2D& rect, const Material2D& material, float rotation, const Vector2& pivot) {
 	Rect2DForGPU data{};
 
 	ApplyMaterial(data.instance, material);
@@ -123,10 +166,17 @@ void Renderer2D::AddRect(const Rect2D& rect, const Material2D& material) {
 	const Vector2 leftBottom = { rect.leftTop.x, rect.leftTop.y + rect.size.y };
 	const Vector2 rightBottom = { rect.leftTop.x + rect.size.x, rect.leftTop.y + rect.size.y };
 
-	data.vertices[0] = ScreenToClipSpace(leftTop);
-	data.vertices[1] = ScreenToClipSpace(rightTop);
-	data.vertices[2] = ScreenToClipSpace(leftBottom);
-	data.vertices[3] = ScreenToClipSpace(rightBottom);
+	std::array vertices{ leftTop, rightTop, leftBottom, rightBottom };
+	if (rotation != 0.0f) {
+		const Vector2 center = leftTop + rect.size * pivot;
+		const Matrix3x3 matrix = Math::MakeRotateMatrix(rotation);
+		for (Vector2& vertex : vertices) {
+			vertex = center + Math::Transform(vertex - center, matrix);
+		}
+	}
+	for (std::size_t index = 0u; index < vertices.size(); ++index) {
+		data.vertices[index] = ScreenToClipSpace(vertices[index]);
+	}
 
 	rectDrawer_->AddRect(data);
 }
@@ -134,8 +184,7 @@ void Renderer2D::AddRect(const Rect2D& rect, const Material2D& material) {
 void Renderer2D::AddCircle(const Circle2D& circle, const Material2D& material) {
 	Circle2DForGPU data{};
 
-	const float width = static_cast<float>(Graphics2D::GetWindowWidth());
-	const float height = static_cast<float>(Graphics2D::GetWindowHeight());
+	const auto [width, height] = GetDrawingSize();
 
 	ApplyMaterial(data.instance, material);
 	data.center = ScreenToClipSpace(circle.center);
@@ -180,8 +229,7 @@ void Renderer2D::AddRoundRect(const RoundRect2D& roundRect, const Material2D& ma
 		return;
 	}
 
-	const float width = static_cast<float>(Graphics2D::GetWindowWidth());
-	const float height = static_cast<float>(Graphics2D::GetWindowHeight());
+	const auto [width, height] = GetDrawingSize();
 	const float maximumRadius = std::min(roundRect.size.x, roundRect.size.y) * 0.5f;
 	const float radius = std::clamp(roundRect.radius, 0.0f, maximumRadius);
 
