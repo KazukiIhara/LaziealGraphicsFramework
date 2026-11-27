@@ -73,6 +73,15 @@ cbuffer ToonLightingData : register(b5)
 	float3 gToonLightingPadding;
 };
 
+cbuffer LinearFogData : register(b6)
+{
+	float3 gLinearFogColor;
+	uint gLinearFogEnabled;
+	float gLinearFogStartDistance;
+	float gLinearFogEndDistance;
+	float2 gLinearFogPadding;
+};
+
 struct ToonMaterialData
 {
 	float3 shadowColor;
@@ -208,6 +217,14 @@ float3 ReconstructWorldPosition(int2 pixel, float depth)
 		1.0f);
 	const float4 worldPosition = mul(clipPosition, gCamera.inverseViewProj);
 	return worldPosition.xyz / max(worldPosition.w, 1.0e-6f);
+}
+
+float3 ApplyLinearFog(float3 color, float3 worldPosition)
+{
+	const float cameraDistance = distance(gCamera.worldPos, worldPosition);
+	const float fogAmount = saturate(
+		(cameraDistance - gLinearFogStartDistance) / (gLinearFogEndDistance - gLinearFogStartDistance));
+	return lerp(color, gLinearFogColor, fogAmount);
 }
 
 float SampleCascadeShadow(
@@ -364,9 +381,13 @@ float4 main(FullscreenVertex input) : SV_Target0
 			: float4(SampleSkybox(pixel), 1.0f);
 	}
 
-	// UnlitマテリアルはGBufferの色をそのまま出力する
+	// Unlitマテリアルはライティングを省略し、フォグのみ適用する
 	if (normalData.w > 0.5f)
 	{
+		if (gLinearFogEnabled != 0u)
+		{
+			albedo.rgb = ApplyLinearFog(albedo.rgb, ReconstructWorldPosition(pixel, depth));
+		}
 		return albedo;
 	}
 
@@ -499,5 +520,8 @@ float4 main(FullscreenVertex input) : SV_Target0
 			gSkyboxIntensity * ambientOcclusion;
 	}
 	const float3 lighting = ambient + directLighting;
-	return float4(lighting, albedo.a);
+	const float3 color = gLinearFogEnabled != 0u
+		? ApplyLinearFog(lighting, worldPosition)
+		: lighting;
+	return float4(color, albedo.a);
 }

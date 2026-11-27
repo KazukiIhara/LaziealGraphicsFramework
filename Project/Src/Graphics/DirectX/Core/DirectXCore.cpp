@@ -2,6 +2,7 @@
 
 #include <cassert>
 #include <cmath>
+#include <cstring>
 #include <vector>
 
 #include "Graphics/DirectX/Device/Device.h"
@@ -28,6 +29,8 @@
 #include "Graphics/Skybox/System/SkyboxSystem.h"
 #include "Graphics/Shadow/System/ShadowMapSystem.h"
 #include "Graphics/RenderPass/RenderPassTargetResource.h"
+#include "Graphics/RenderPass/RenderPassTypes.h"
+#include "LGF/Graphics/Graphics3D.h"
 
 using namespace LGF;
 
@@ -54,6 +57,7 @@ namespace {
 	constexpr char kShadowMapShaderName[] = "gShadowMap";
 	constexpr char kShadowCameraShaderName[] = "gShadowCamera";
 	constexpr char kToneMappingShaderName[] = "ToneMappingData";
+	constexpr char kLinearFogShaderName[] = "LinearFogData";
 	constexpr size_t kConstantBufferAlignment = 256u;
 }
 
@@ -126,6 +130,11 @@ bool DirectXCore::Initialize() {
 		return false;
 	}
 	SetExposure(0.0f);
+	if (!linearFogResources_.Initialize(
+		*resourceFactory_,
+		static_cast<size_t>(kRenderPassConstantBufferStride) * kMaxRenderPassCount)) {
+		return false;
+	}
 
 	RenderTextureDesc sceneColorDesc{};
 	sceneColorDesc.width = renderWidth_;
@@ -180,6 +189,7 @@ bool DirectXCore::BeginFrame() {
 	fence_->Wait(frameContext.fenceValue);
 	command_->BeginFrame(currentFrameContextIndex_);
 	swapChain_->BeginFrame();
+	linearFogData_ = {};
 	*reinterpret_cast<ToneMappingForGPU*>(
 		toneMappingResources_.GetMappedData(currentFrameContextIndex_)) = toneMappingData_;
 
@@ -310,6 +320,9 @@ void DirectXCore::DrawLightingToRenderTarget(
 	commandList->SetGraphicsRootDescriptorTable(
 		pipeline->GetRootIndex(kShadowMapShaderName), shadowMapSystem.GetShadowMapHandleGPU());
 	shadowMapSystem.BindCascadeData(commandList, pipeline->GetRootIndex(kShadowCameraShaderName));
+	commandList->SetGraphicsRootConstantBufferView(
+		pipeline->GetRootIndex(kLinearFogShaderName),
+		GetLinearFogAddress(cameraSystem.GetActiveRenderPass()));
 	commandList6->DispatchMesh(1u, 1u, 1u);
 	target.sceneColor->Transition(commandList, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 
@@ -392,6 +405,9 @@ void DirectXCore::DrawLightingToSceneColor(
 		pipeline->GetRootIndex(kShadowMapShaderName),
 		shadowMapSystem.GetShadowMapHandleGPU());
 	shadowMapSystem.BindCascadeData(commandList, pipeline->GetRootIndex(kShadowCameraShaderName));
+	commandList->SetGraphicsRootConstantBufferView(
+		pipeline->GetRootIndex(kLinearFogShaderName),
+		GetLinearFogAddress(0u));
 
 	commandList6->DispatchMesh(1, 1, 1);
 }
@@ -446,6 +462,45 @@ void DirectXCore::SetExposure(float exposureEV) {
 	toneMappingData_.exposureEV = std::isfinite(exposureEV) ? exposureEV : 0.0f;
 }
 
+void DirectXCore::SetLinearFog(const LinearFogSettings& fog) {
+	linearFogData_ = MakeLinearFogData(fog);
+}
+
+DirectXCore::LinearFogForGPU DirectXCore::MakeLinearFogData(const LinearFogSettings& fog) {
+	if (!fog.enabled ||
+		!std::isfinite(fog.startDistance) || !std::isfinite(fog.endDistance) ||
+		fog.startDistance < 0.0f || fog.endDistance <= fog.startDistance) {
+		return {};
+	}
+
+	return {
+		.color = {
+			std::isfinite(fog.color.x) && fog.color.x > 0.0f ? fog.color.x : 0.0f,
+			std::isfinite(fog.color.y) && fog.color.y > 0.0f ? fog.color.y : 0.0f,
+			std::isfinite(fog.color.z) && fog.color.z > 0.0f ? fog.color.z : 0.0f,
+		},
+		.enabled = 1u,
+		.startDistance = fog.startDistance,
+		.endDistance = fog.endDistance,
+	};
+}
+
+void DirectXCore::UploadLinearFog(uint32_t renderPassIndex, const LinearFogSettings* fog) {
+	assert(renderPassIndex < kMaxRenderPassCount);
+	const LinearFogForGPU data = fog ? MakeLinearFogData(*fog) : linearFogData_;
+	std::byte* mappedData = linearFogResources_.GetMappedData(currentFrameContextIndex_);
+	std::memcpy(
+		mappedData + static_cast<size_t>(renderPassIndex) * kRenderPassConstantBufferStride,
+		&data,
+		sizeof(data));
+}
+
+D3D12_GPU_VIRTUAL_ADDRESS DirectXCore::GetLinearFogAddress(uint32_t renderPassIndex) const {
+	assert(renderPassIndex < kMaxRenderPassCount);
+	return linearFogResources_.GetGPUVirtualAddress(currentFrameContextIndex_) +
+		static_cast<uint64_t>(renderPassIndex) * kRenderPassConstantBufferStride;
+}
+
 void DirectXCore::DrawDepthToSwapChain(PipelineManager& pipelineManager) {
 	Pipeline* pipeline = pipelineManager.GetPipeline(kFullscreenDepthPipelineName);
 	assert(pipeline);
@@ -483,6 +538,7 @@ void DirectXCore::Finalize() {
 		renderTextureManager_->Finalize();
 	}
 	toneMappingResources_.Finalize();
+	linearFogResources_.Finalize();
 	sceneColor_ = nullptr;
 	gBufferAlbedo_ = nullptr;
 	gBufferNormal_ = nullptr;

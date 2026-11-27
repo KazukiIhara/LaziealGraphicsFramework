@@ -335,6 +335,7 @@ void GraphicsSystem::EndFrame() {
 	directionalLightSystem_->EndFrame();
 	pointLightSystem_->EndFrame();
 	toonLightingSystem_->EndFrame();
+	directX_->UploadLinearFog(0u);
 	renderer3D_->PrepareRenderPasses();
 	shadowMapSystem_->Update(
 		camera3DSystem_->GetShadowCamera(),
@@ -352,6 +353,9 @@ void GraphicsSystem::EndFrame() {
 		camera3DSystem_->PrepareRenderPass(
 			renderPassIndex,
 			renderer3D_->GetRenderPassCamera(renderPassIndex));
+		directX_->UploadLinearFog(
+			renderPassIndex,
+			renderer3D_->GetRenderPassFog(renderPassIndex));
 		renderer3D_->BeginRenderPassExecution(renderPassIndex);
 		const RenderPassTargetResource& target =
 			renderer3D_->GetRenderPassTarget(renderPassIndex);

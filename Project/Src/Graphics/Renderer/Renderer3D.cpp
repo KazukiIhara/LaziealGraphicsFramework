@@ -223,7 +223,7 @@ std::shared_ptr<RenderPassTargetResource> Renderer3D::CreateRenderTarget(
 	return target;
 }
 
-void Renderer3D::BeginRenderPass(RenderTargetTexture& renderTarget, const Camera3D* camera) {
+void Renderer3D::BeginRenderPass(RenderTargetTexture& renderTarget, const RenderPassSettings& settings) {
 	if (activeRenderPassIndex_ != 0u) {
 		throw std::logic_error("RenderPass cannot be nested.");
 	}
@@ -233,7 +233,7 @@ void Renderer3D::BeginRenderPass(RenderTargetTexture& renderTarget, const Camera
 	if (renderPassCommands_.size() + 1u >= kMaxRenderPassCount) {
 		throw std::runtime_error("Too many RenderPasses were submitted in one frame.");
 	}
-	Camera3D renderPassCamera = camera ? *camera : context_.cameraSys.GetCamera();
+	Camera3D renderPassCamera = settings.camera ? *settings.camera : context_.cameraSys.GetCamera();
 	if (renderPassCamera.param.useWindowAspectRatio) {
 		renderPassCamera.param.useWindowAspectRatio = false;
 		renderPassCamera.param.aspectRatio =
@@ -242,7 +242,9 @@ void Renderer3D::BeginRenderPass(RenderTargetTexture& renderTarget, const Camera
 	}
 	renderPassCommands_.push_back({
 		.target = renderTarget.resource_,
-		.camera = renderPassCamera });
+		.camera = renderPassCamera,
+		.fog = settings.fog,
+	});
 	activeRenderPassIndex_ = static_cast<uint32_t>(renderPassCommands_.size());
 	for (BaseDrawer3D* drawer : drawerList_) {
 		drawer->SetRecordingRenderPass(activeRenderPassIndex_);
@@ -297,6 +299,11 @@ const RenderPassTargetResource& Renderer3D::GetRenderPassTarget(uint32_t renderP
 
 const Camera3D& Renderer3D::GetRenderPassCamera(uint32_t renderPassIndex) const {
 	return renderPassCommands_.at(renderPassIndex - 1u).camera;
+}
+
+const LinearFogSettings* Renderer3D::GetRenderPassFog(uint32_t renderPassIndex) const {
+	const auto& fog = renderPassCommands_.at(renderPassIndex - 1u).fog;
+	return fog ? &*fog : nullptr;
 }
 
 bool Renderer3D::IsRenderPassActive() const {

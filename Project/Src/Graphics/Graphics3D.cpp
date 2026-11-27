@@ -114,13 +114,16 @@ std::shared_ptr<LGF::RenderPassTargetResource> LGF::Graphics3D::Internal::Create
 }
 
 void LGF::Graphics3D::BeginRenderPass(RenderTargetTexture& renderTarget) {
-	assert(g_renderer3D != nullptr);
-	g_renderer3D->BeginRenderPass(renderTarget, nullptr);
+	BeginRenderPass(renderTarget, RenderPassSettings{});
 }
 
 void LGF::Graphics3D::BeginRenderPass(RenderTargetTexture& renderTarget, const Camera3D& camera) {
+	BeginRenderPass(renderTarget, RenderPassSettings{ .camera = &camera });
+}
+
+void LGF::Graphics3D::BeginRenderPass(RenderTargetTexture& renderTarget, const RenderPassSettings& settings) {
 	assert(g_renderer3D != nullptr);
-	g_renderer3D->BeginRenderPass(renderTarget, &camera);
+	g_renderer3D->BeginRenderPass(renderTarget, settings);
 }
 
 void LGF::Graphics3D::EndRenderPass() {
@@ -211,6 +214,11 @@ void LGF::Graphics3D::SetToonLighting(const ToonLighting& lighting) {
 void LGF::Graphics3D::SetSkybox(const Skybox& skybox) {
 	assert(g_skyboxSystem != nullptr);
 	g_skyboxSystem->SetSkybox(skybox);
+}
+
+void LGF::Graphics3D::SetLinearFog(const LinearFogSettings& fog) {
+	assert(g_directX != nullptr);
+	g_directX->SetLinearFog(fog);
 }
 
 void LGF::Graphics3D::SetExposure(float exposureEV) {

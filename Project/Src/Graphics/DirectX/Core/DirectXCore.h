@@ -9,6 +9,7 @@
 #include "Graphics/DirectX/FrameContext/FrameContext.h"
 
 #include "Graphics/DirectX/ComPtr/ComPtr.h"
+#include "LGF/Math/Vector3.h"
 
 namespace LGF {
 
@@ -35,6 +36,7 @@ namespace LGF {
 	class SkyboxSystem;
 	class ShadowMapSystem;
 	struct RenderPassTargetResource;
+	struct LinearFogSettings;
 
 	/// <summary>
 	/// DirectXコアシステム
@@ -83,6 +85,8 @@ namespace LGF {
 		void BeginTransparentPass();
 		void DrawDepthToSwapChain(PipelineManager& pipelineManager);
 		void SetExposure(float exposureEV);
+		void SetLinearFog(const LinearFogSettings& fog);
+		void UploadLinearFog(uint32_t renderPassIndex, const LinearFogSettings* fog = nullptr);
 		void EndFrame();
 		void Finalize();
 		void WaitIdle();
@@ -117,6 +121,18 @@ namespace LGF {
 		};
 		static_assert(sizeof(ToneMappingForGPU) == 16u);
 
+		struct LinearFogForGPU {
+			Vector3 color{};
+			uint32_t enabled = 0u;
+			float startDistance = 0.0f;
+			float endDistance = 0.0f;
+			float padding[2]{};
+		};
+		static_assert(sizeof(LinearFogForGPU) == 32u);
+
+		static LinearFogForGPU MakeLinearFogData(const LinearFogSettings& fog);
+		D3D12_GPU_VIRTUAL_ADDRESS GetLinearFogAddress(uint32_t renderPassIndex) const;
+
 	private:
 		uint32_t renderWidth_ = 0u;
 		uint32_t renderHeight_ = 0u;
@@ -141,6 +157,8 @@ namespace LGF {
 		RenderTexture* gBufferMaterial_ = nullptr;
 		FrameBufferedUploadBuffer toneMappingResources_;
 		ToneMappingForGPU toneMappingData_{};
+		FrameBufferedUploadBuffer linearFogResources_;
+		LinearFogForGPU linearFogData_{};
 		uint32_t currentFrameContextIndex_ = 0u;
 		bool multiFrameContextEnabled_ = true;
 		bool vsyncEnabled_ = true;

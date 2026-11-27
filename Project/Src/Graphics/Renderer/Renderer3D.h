@@ -11,6 +11,7 @@
 #include "LGF/Graphics/Material.h"
 #include "LGF/Graphics/GpuParticle3D.h"
 #include "LGF/Graphics/Camera3D.h"
+#include "LGF/Graphics/Graphics3D.h"
 
 #include "Graphics/Graphics3DContext.h"
 
@@ -88,7 +89,7 @@ namespace LGF {
 		std::shared_ptr<RenderPassTargetResource> CreateRenderTarget(
 			const RenderTargetTextureDesc& desc,
 			Texture& texture);
-		void BeginRenderPass(RenderTargetTexture& renderTarget, const Camera3D* camera);
+		void BeginRenderPass(RenderTargetTexture& renderTarget, const RenderPassSettings& settings);
 		void EndRenderPass();
 		void BeginRenderPassExecution(uint32_t renderPassIndex);
 		void PrepareRenderPasses();
@@ -96,6 +97,7 @@ namespace LGF {
 		uint32_t GetRenderPassCount() const;
 		const RenderPassTargetResource& GetRenderPassTarget(uint32_t renderPassIndex) const;
 		const Camera3D& GetRenderPassCamera(uint32_t renderPassIndex) const;
+		const LinearFogSettings* GetRenderPassFog(uint32_t renderPassIndex) const;
 		bool IsRenderPassActive() const;
 
 		// 各Drawerに描画コマンドを積む関数群
@@ -126,6 +128,7 @@ namespace LGF {
 		struct RenderPassCommand {
 			std::shared_ptr<RenderPassTargetResource> target;
 			Camera3D camera;
+			std::optional<LinearFogSettings> fog;
 		};
 		// 参照
 		Graphics3DContext context_;
