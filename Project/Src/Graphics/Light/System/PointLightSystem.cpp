@@ -1,7 +1,5 @@
 #include "PointLightSystem.h"
 
-#include <stdexcept>
-
 #include "Graphics/Light/Resource/PointLightResource.h"
 
 using namespace LGF;
@@ -30,11 +28,12 @@ void PointLightSystem::Finalize() {
 	resource_.reset();
 }
 
-void PointLightSystem::SetLight(const PointLight& light) {
+bool PointLightSystem::TrySetLight(const PointLight& light) {
 	if (lights_.size() >= PointLight::MaxCount) {
-		throw std::runtime_error("Too many point lights were submitted in one frame.");
+		return false;
 	}
 	lights_.push_back(light);
+	return true;
 }
 
 void PointLightSystem::Bind(

@@ -24,7 +24,7 @@ namespace LGF {
 		void EndFrame() override;
 		void Finalize() override;
 
-		void SetLight(const PointLight& light);
+		bool TrySetLight(const PointLight& light);
 		void Bind(
 			ID3D12GraphicsCommandList* commandList,
 			uint32_t lightsRootParamIdx,

@@ -202,8 +202,14 @@ void LGF::Graphics3D::SetDirectionalLight(const DirectionalLight& light) {
 }
 
 void LGF::Graphics3D::SetPointLight(const PointLight& light) {
+	if (!TrySetPointLight(light)) {
+		throw std::runtime_error("Too many point lights were submitted in one frame.");
+	}
+}
+
+bool LGF::Graphics3D::TrySetPointLight(const PointLight& light) {
 	assert(g_pointLightSystem != nullptr);
-	g_pointLightSystem->SetLight(light);
+	return g_pointLightSystem->TrySetLight(light);
 }
 
 void LGF::Graphics3D::SetToonLighting(const ToonLighting& lighting) {

@@ -79,6 +79,8 @@ namespace LGF {
 		void SetShadowCamera(const Camera3D& camera);
 		void SetDirectionalLight(const DirectionalLight& light);
 		void SetPointLight(const PointLight& light);
+		/// <summary>点光源を追加する。フレームの上限に達している場合はfalseを返す。</summary>
+		bool TrySetPointLight(const PointLight& light);
 		void SetToonLighting(const ToonLighting& lighting);
 		void SetSkybox(const Skybox& skybox);
 		/// <summary>このフレームの既定のLinear Fogを設定する。距離はワールド単位。</summary>
