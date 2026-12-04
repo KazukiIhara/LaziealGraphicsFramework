@@ -28,6 +28,8 @@ struct GpuPhysicsParticleCommand
     float friction;
 	uint renderGroupIndex;
 	uint padding;
+    float4 regionSphere;
+    float4 regionPlane;
 };
 
 struct GpuPhysicsParticleCommandRange

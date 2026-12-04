@@ -96,6 +96,17 @@ void main(uint3 id : SV_DispatchThreadID)
 		{
 			particle.renderGroupIndex = command.renderGroupIndex;
 		}
+        else if (command.type == 11u && particle.enabled != 0u && particle.renderGroupIndex == command.renderGroupIndex)
+        {
+            const float3 offset = particle.position - command.regionSphere.xyz;
+            const float radius = command.regionSphere.w + gPenetrationSlop;
+            if (dot(offset, offset) <= radius * radius &&
+                dot(offset, command.regionPlane.xyz) <= command.regionPlane.w)
+            {
+                particle.position += command.vectorValue;
+                particle.previousPosition += command.vectorValue;
+            }
+        }
         gParticles[command.index] = particle;
     }
 }

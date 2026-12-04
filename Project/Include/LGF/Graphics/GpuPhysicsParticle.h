@@ -32,6 +32,7 @@ namespace LGF {
 		AddForce,
 		AddImpulse,
 		SetRenderGroup,
+		TranslateInSphericalCap,
 	};
 
 	struct GpuPhysicsParticleCommand {
@@ -45,8 +46,10 @@ namespace LGF {
 		float friction{};
 		uint32_t renderGroupIndex = std::numeric_limits<uint32_t>::max();
 		uint32_t padding{};
+		Vector4 regionSphere{}; // xyz: 球の中心、w: 半径
+		Vector4 regionPlane{}; // xyz: 開口部の軸、w: 球の中心から開口面までの距離
 	};
-	static_assert(sizeof(GpuPhysicsParticleCommand) == 48u);
+	static_assert(sizeof(GpuPhysicsParticleCommand) == 80u);
 
 	enum class GpuPhysicsColliderType : uint32_t {
 		Sphere,
