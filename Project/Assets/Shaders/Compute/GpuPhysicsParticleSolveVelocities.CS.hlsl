@@ -106,7 +106,15 @@ void main(uint3 id : SV_DispatchThreadID)
         const float restitution = -normalSpeed > gBounceVelocityThreshold
             ? max(particle.restitution, collider.restitution) : 0.0f;
         const float friction = sqrt(particle.friction * collider.friction);
-        velocity = surfaceVelocity + tangentVelocity * (1.0f - friction) - normalVelocity * restitution;
+        const float normalImpulseMagnitude = -(1.0f + restitution) * normalSpeed;
+        float3 resolvedRelativeVelocity = relativeVelocity + normal * normalImpulseMagnitude;
+        const float tangentSpeed = length(tangentVelocity);
+        if (tangentSpeed > 1.0e-6f)
+        {
+            const float tangentImpulse = min(tangentSpeed, friction * normalImpulseMagnitude);
+            resolvedRelativeVelocity -= tangentVelocity / tangentSpeed * tangentImpulse;
+        }
+        velocity = surfaceVelocity + resolvedRelativeVelocity;
     }
     gCorrections[id.x] = float4(velocity, 0.0f);
 }
