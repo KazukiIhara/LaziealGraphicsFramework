@@ -29,8 +29,8 @@ bool Camera3DSystem::Initialize() {
 }
 
 void Camera3DSystem::BeginFrame() {
-	// カメラ初期化
-	camera_ = Camera3D();
+	// SetSceneを呼ばなくても原点のモデルが映るようにする。
+	camera_ = Camera3D({ 0.0f, 0.0f, -5.0f });
 	cullingCamera_.reset();
 	shadowCamera_.reset();
 	activeRenderPassIndex_ = 0u;

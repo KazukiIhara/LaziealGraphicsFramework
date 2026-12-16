@@ -1,6 +1,7 @@
 #include "LGF/Graphics/Model.h"
 
 #include <cassert>
+#include <DirectXCollision.h>
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -23,16 +24,77 @@ void LGF::ModelSystem::Internal::ResetModelManager() {
 	g_modelManager = nullptr;
 }
 
-LGF::Model::Model(const std::filesystem::path& filePath) :
+LGF::Model::Model(const std::filesystem::path& filePath, bool keepGeometry) :
 	filePath_(filePath) {
 
 	if (!g_modelManager) {
 		throw std::runtime_error("Model must be loaded after framework initialization.");
 	}
-	resource_ = g_modelManager->Load(filePath);
+	resource_ = g_modelManager->Load(filePath, keepGeometry);
+}
+
+const LGF::ModelBounds& LGF::Model::GetBounds() const {
+	if (!resource_) {
+		throw std::runtime_error("Cannot get bounds of an empty Model.");
+	}
+	return resource_->bounds;
+}
+
+std::optional<float> LGF::Model::IntersectRay(const Vector3& origin, const Vector3& direction, float maxDistance) const {
+	if (!resource_ || maxDistance < 0.0f || Math::LengthSq(direction) <= 0.0f) {
+		return std::nullopt;
+	}
+	const auto load = [](const Vector3& v) { return DirectX::XMVectorSet(v.x, v.y, v.z, 0.0f); };
+	const auto start = load(origin);
+	const Vector3 unitDirection = direction / Math::Length(direction);
+	const auto axis = load(unitDirection);
+	const auto& bounds = resource_->bounds;
+	DirectX::BoundingBox box;
+	DirectX::BoundingBox::CreateFromPoints(box, load(bounds.min), load(bounds.max));
+	float distance{};
+	if (!box.Intersects(start, axis, distance) || distance > maxDistance) {
+		return std::nullopt;
+	}
+
+	std::optional<float> closest;
+	for (const auto& mesh : resource_->meshes) {
+		if (mesh.positions.empty()) {
+			continue;
+		}
+		for (size_t i = 0; i < mesh.meshletBounds.size(); ++i) {
+			const auto& sphere = mesh.meshletBounds[i];
+			// レイの始点が球内の場合も候補に含める。
+			const Vector3 offset = sphere.center - origin;
+			const float t = std::clamp(Math::Dot(offset, unitDirection), 0.0f, maxDistance);
+			if (Math::LengthSq(offset - unitDirection * t) > sphere.radius * sphere.radius) {
+				continue;
+			}
+			for (uint32_t j = mesh.meshletIndexStarts[i]; j < mesh.meshletIndexStarts[i + 1]; j += 3) {
+				const auto a = load(mesh.positions[mesh.indices[j]]);
+				const auto b = load(mesh.positions[mesh.indices[j + 1]]);
+				const auto c = load(mesh.positions[mesh.indices[j + 2]]);
+				if (DirectX::TriangleTests::Intersects(start, axis, a, b, c, distance) && distance <= maxDistance) {
+					closest = distance;
+					maxDistance = distance;
+				}
+			}
+		}
+	}
+	return closest;
 }
 
 LGF::Model::~Model() = default;
+
+bool LGF::Model::TryLoad(const std::filesystem::path& filePath, std::string& error, bool keepGeometry) {
+	try {
+		*this = Model(filePath, keepGeometry);
+		error.clear();
+		return true;
+	} catch (const std::exception& exception) {
+		error = exception.what();
+		return false;
+	}
+}
 
 void LGF::Model::Draw(
 	const Matrix4x4& worldMatrix,

@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <string>
 
 struct ID3D12Resource;
 
@@ -43,6 +44,12 @@ namespace LGF {
 		/// <summary>パスからテクスチャを同期読み込み。失敗時は例外を送出</summary>
 		Texture(const std::filesystem::path& filePath, const TextureLoadDesc& desc = {});
 		~Texture();
+
+		/// <summary>単色描画や代替画像に使う1×1の白いテクスチャを取得する。</summary>
+		static Texture White();
+
+		/// <summary>読み込み失敗時は元の内容を維持し、errorに理由を返す。</summary>
+		bool TryLoad(const std::filesystem::path& filePath, std::string& error, const TextureLoadDesc& desc = {});
 
 		const std::filesystem::path& GetFilePath() const;
 		uint32_t GetWidth() const;

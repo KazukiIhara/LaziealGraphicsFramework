@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace LGF {
@@ -49,6 +50,8 @@ namespace LGF {
 		~GraphicsSystem();
 
 		bool Initialize(const GraphicsInitDesc& desc);
+		/// <summary>Initializeが失敗した箇所と理由を取得する。</summary>
+		const std::wstring& GetInitializationError() const;
 		bool Finalize();
 		bool Resize(uint32_t width, uint32_t height);
 
@@ -83,6 +86,7 @@ namespace LGF {
 		std::unique_ptr<EffekseerSystem> effekseerSystem_;
 		bool isFrameRenderable_ = false;
 		bool isLoggerInitialized_ = false;
+		std::wstring initializationError_;
 	};
 
 }

@@ -21,6 +21,21 @@ LGF::Font3D::Font3D(const std::filesystem::path& filePath, uint32_t pixelSize) :
 
 LGF::Font3D::~Font3D() = default;
 
+LGF::Font3D LGF::Font3D::Default(uint32_t pixelSize) {
+	return Font3D(FontUtility::GetDefaultFontPath(), pixelSize);
+}
+
+bool LGF::Font3D::TryLoad(const std::filesystem::path& filePath, std::string& error, uint32_t pixelSize) {
+	try {
+		*this = Font3D(filePath, pixelSize);
+		error.clear();
+		return true;
+	} catch (const std::exception& exception) {
+		error = exception.what();
+		return false;
+	}
+}
+
 void LGF::Font3D::Draw(
 	std::string_view text,
 	const Vector3& position,

@@ -18,7 +18,7 @@ namespace LGF {
 		bool Initialize();
 		void Finalize();
 
-		std::shared_ptr<ModelResource> Load(const std::filesystem::path& filePath);
+		std::shared_ptr<ModelResource> Load(const std::filesystem::path& filePath, bool keepGeometry = false);
 
 	private:
 		DirectXCore& directX_;

@@ -11,4 +11,14 @@ namespace LGF::Math {
 	inline constexpr float DEG_TO_RAD = PI / 180.0f;
 	inline constexpr float RAD_TO_DEG = 180.0f / PI;
 
+	/// <summary>度からラジアンに変換する。</summary>
+	constexpr float ToRadians(float degrees) {
+		return degrees * DEG_TO_RAD;
+	}
+
+	/// <summary>ラジアンから度に変換する。</summary>
+	constexpr float ToDegrees(float radians) {
+		return radians * RAD_TO_DEG;
+	}
+
 }

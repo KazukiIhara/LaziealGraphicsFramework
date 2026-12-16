@@ -1,7 +1,9 @@
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -40,6 +42,11 @@ namespace LGF {
 		Vector4 color = Color::White;
 	};
 
+	struct ModelBounds {
+		Vector3 min{};
+		Vector3 max{};
+	};
+
 	struct ModelResource;
 	struct ModelAnimatorResource;
 	class Renderer3D;
@@ -51,8 +58,16 @@ namespace LGF {
 	class Model {
 	public:
 		Model() = default;
-		explicit Model(const std::filesystem::path& filePath);
+		explicit Model(const std::filesystem::path& filePath, bool keepGeometry = false);
 		~Model();
+
+		/// <summary>読み込み失敗時は元の内容を維持し、errorに理由を返す。</summary>
+		bool TryLoad(const std::filesystem::path& filePath, std::string& error, bool keepGeometry = false);
+
+		/// <summary>モデル全体のローカル座標での境界。</summary>
+		const ModelBounds& GetBounds() const;
+		/// <summary>keepGeometryを指定したモデルの静止メッシュと交差する最短距離を返す。座標と距離はモデル空間。</summary>
+		std::optional<float> IntersectRay(const Vector3& origin, const Vector3& direction, float maxDistance) const;
 
 		void Draw(
 			const Matrix4x4& worldMatrix = Math::Identity4x4(),

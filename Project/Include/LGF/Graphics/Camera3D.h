@@ -29,7 +29,7 @@ namespace LGF {
 		/// カメラパラメータ
 		/// </summary>
 		struct Param {
-			float fovY = 45.0f * Math::DEG_TO_RAD;
+			float fovY = Math::ToRadians(45.0f);
 			bool useWindowAspectRatio = true;
 			float aspectRatio = 16.0f / 9.0f;
 			float nearClip = 0.1f;
@@ -50,7 +50,7 @@ namespace LGF {
 
 		virtual ~Camera3D();
 
-		void SetScene()const;
+		void SetScene() const;
 		void SetCullingScene() const;
 		void SetShadowScene() const;
 		void DrawDebug(const Camera3DDebugDraw& debugDraw = {}) const;
@@ -61,8 +61,8 @@ namespace LGF {
 
 	public:
 		Vector3 translation{};
-		float yaw{};
-		float pitch{};
+		float yaw{}; // ラジアン
+		float pitch{}; // ラジアン
 		Param param{};
 	};
 

@@ -9,8 +9,8 @@ namespace LGF {
 	/// </summary>
 	struct Transform2D {
 		Vector2 scale{ 1.0f, 1.0f };
-		float rotation{};
-		Vector2 translation{};
+		float rotation{}; // ラジアン
+		Vector2 translation{}; // ピクセル
 	};
 
 }

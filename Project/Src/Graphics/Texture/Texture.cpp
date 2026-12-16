@@ -33,6 +33,32 @@ LGF::Texture::Texture(const std::filesystem::path& filePath, const TextureLoadDe
 
 LGF::Texture::~Texture() = default;
 
+LGF::Texture LGF::Texture::White() {
+	if (!g_textureManager) {
+		throw std::runtime_error("Texture must be loaded after framework initialization.");
+	}
+
+	// 他の画像と同じキャッシュを使い、GPUリソースの寿命を揃える。
+	const uint8_t pixel[] = { 255, 255, 255, 255 };
+	const auto& data = g_textureManager->LoadFromPixels(
+		L"LGF.White", pixel, 1u, 1u, sizeof(pixel), TextureLoadDesc::Color());
+	Texture texture;
+	texture.srvIndex_ = data.srvIndex;
+	texture.resource_ = data.resource.Get();
+	return texture;
+}
+
+bool LGF::Texture::TryLoad(const std::filesystem::path& filePath, std::string& error, const TextureLoadDesc& desc) {
+	try {
+		*this = Texture(filePath, desc);
+		error.clear();
+		return true;
+	} catch (const std::exception& exception) {
+		error = exception.what();
+		return false;
+	}
+}
+
 const std::filesystem::path& LGF::Texture::GetFilePath() const {
 	return filePath_;
 }

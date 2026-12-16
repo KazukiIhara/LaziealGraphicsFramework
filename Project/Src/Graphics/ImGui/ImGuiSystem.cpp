@@ -27,7 +27,10 @@ bool ImGuiSystem::Initialize() {
 	io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
 
 	// Win32初期化
-	ImGui_ImplWin32_Init(static_cast<HWND>(windowHandle_));
+	if (!ImGui_ImplWin32_Init(static_cast<HWND>(windowHandle_))) {
+		ImGui::DestroyContext();
+		return false;
+	}
 
 	// DX12初期化
 	ImGui_ImplDX12_InitInfo initInfo{};
@@ -41,7 +44,12 @@ bool ImGuiSystem::Initialize() {
 	initInfo.SrvDescriptorAllocFn = AllocateSrvDescriptor;
 	initInfo.SrvDescriptorFreeFn = FreeSrvDescriptor;
 
-	return ImGui_ImplDX12_Init(&initInfo);
+	if (!ImGui_ImplDX12_Init(&initInfo)) {
+		ImGui_ImplWin32_Shutdown();
+		ImGui::DestroyContext();
+		return false;
+	}
+	return true;
 }
 
 void ImGuiSystem::Finalize() {

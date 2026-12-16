@@ -14,6 +14,7 @@
 #include "Graphics/DirectX/ComPtr/ComPtr.h"
 #include "Graphics/DirectX/FrameContext/FrameContext.h"
 #include "LGF/Math/MathTypes.h"
+#include "LGF/Graphics/Model.h"
 
 namespace LGF {
 
@@ -106,11 +107,16 @@ namespace LGF {
 		float occlusionStrength = 1.0f;
 		Vector4 baseColor{ 1.0f, 1.0f, 1.0f, 1.0f };
 		std::vector<ModelMeshletBounds> meshletBounds;
+		// ピッキング用。描画専用モデルでは空のままにする。
+		std::vector<Vector3> positions;
+		std::vector<uint32_t> indices;
+		std::vector<uint32_t> meshletIndexStarts;
 	};
 
 	struct ModelResource {
 		std::filesystem::path filePath;
 		std::vector<ModelMeshResource> meshes;
+		ModelBounds bounds;
 		std::optional<ModelRigResource> rig;
 	};
 

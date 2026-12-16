@@ -46,19 +46,29 @@ GraphicsSystem::~GraphicsSystem() {
 	}
 }
 
+const std::wstring& GraphicsSystem::GetInitializationError() const {
+	return initializationError_;
+}
+
 bool GraphicsSystem::Initialize(const GraphicsInitDesc& desc) {
+	initializationError_.clear();
 	if (desc.windowHandle == nullptr || desc.width == 0 || desc.height == 0 ||
 		desc.assetRoot.empty()) {
+		initializationError_ = L"ウィンドウ、画面サイズ、assetRootを確認してください。";
 		return false;
 	}
 	if (!std::filesystem::is_directory(desc.assetRoot / "Shaders") ||
 		!std::filesystem::is_directory(desc.assetRoot / "JsonData" / "Pipeline")) {
+		initializationError_ = L"assetRoot内にShadersとJsonData/Pipelineが必要です。\n" + desc.assetRoot.wstring();
 		return false;
 	}
 
 	Logger::Initialize();
 	isLoggerInitialized_ = true;
-	const auto failInitialization = [this]() {
+	const auto failInitialization = [this](const wchar_t* name) {
+		if (initializationError_.empty()) {
+			initializationError_ = std::wstring(name) + L" の初期化に失敗しました。ログを確認してください。";
+		}
 		Finalize();
 		return false;
 	};
@@ -71,28 +81,28 @@ bool GraphicsSystem::Initialize(const GraphicsInitDesc& desc) {
 		desc.multiFrameContextEnabled,
 		desc.vsyncEnabled,
 		desc.gpuBasedValidationEnabled);
-	if (!directX_->Initialize()) {
-		return failInitialization();
+	if (!directX_->Initialize(initializationError_)) {
+		return failInitialization(L"DirectX");
 	}
 
 	// テクスチャマネージャ初期化
 	textureManager_ = std::make_unique<TextureManager>(*directX_);
 	if (!textureManager_->Initialize()) {
-		return failInitialization();
+		return failInitialization(L"TextureManager");
 	}
 	TextureSystem::Internal::SetTextureManager(textureManager_.get());
 
 	// フォントマネージャ初期化
 	fontManager_ = std::make_unique<FontManager>(*textureManager_);
 	if (!fontManager_->Initialize()) {
-		return failInitialization();
+		return failInitialization(L"FontManager");
 	}
 	FontSystem::Internal::SetFontManager(fontManager_.get());
 
 	// 静的モデルマネージャ初期化
 	modelManager_ = std::make_unique<ModelManager>(*directX_, *textureManager_);
 	if (!modelManager_->Initialize()) {
-		return failInitialization();
+		return failInitialization(L"ModelManager");
 	}
 	ModelSystem::Internal::SetModelManager(modelManager_.get());
 
@@ -106,14 +116,16 @@ bool GraphicsSystem::Initialize(const GraphicsInitDesc& desc) {
 		*pipelineManager_,
 		desc.assetRoot);
 	if (!postProcessSystem_->Initialize()) {
-		return failInitialization();
+		return failInitialization(L"PostProcessSystem");
 	}
 	Graphics3D::Internal::SetPostProcessSystem(postProcessSystem_.get());
 
 	// 3Dカメラシステム初期化
 	Graphics3D::Internal::SetDirectXCore(directX_.get());
 	camera3DSystem_ = std::make_unique<Camera3DSystem>(*directX_);
-	camera3DSystem_->Initialize();
+	if (!camera3DSystem_->Initialize()) {
+		return failInitialization(L"Camera3DSystem");
+	}
 	Graphics3D::Internal::SetCamera3DSystem(camera3DSystem_.get());
 	// サブシステムリストに追加
 	subsystems_.push_back(camera3DSystem_.get());
@@ -123,7 +135,7 @@ bool GraphicsSystem::Initialize(const GraphicsInitDesc& desc) {
 		*directX_,
 		*camera3DSystem_);
 	if (!effekseerSystem_->Initialize()) {
-		return failInitialization();
+		return failInitialization(L"EffekseerSystem");
 	}
 	Effect3D::Internal::SetEffekseerSystem(effekseerSystem_.get());
 	subsystems_.push_back(effekseerSystem_.get());
@@ -131,7 +143,7 @@ bool GraphicsSystem::Initialize(const GraphicsInitDesc& desc) {
 	// 平行光源システム初期化
 	directionalLightSystem_ = std::make_unique<DirectionalLightSystem>(*directX_);
 	if (!directionalLightSystem_->Initialize()) {
-		return failInitialization();
+		return failInitialization(L"DirectionalLightSystem");
 	}
 	Graphics3D::Internal::SetDirectionalLightSystem(directionalLightSystem_.get());
 	subsystems_.push_back(directionalLightSystem_.get());
@@ -139,7 +151,7 @@ bool GraphicsSystem::Initialize(const GraphicsInitDesc& desc) {
 	// 点光源システム初期化
 	pointLightSystem_ = std::make_unique<PointLightSystem>(*directX_);
 	if (!pointLightSystem_->Initialize()) {
-		return failInitialization();
+		return failInitialization(L"PointLightSystem");
 	}
 	Graphics3D::Internal::SetPointLightSystem(pointLightSystem_.get());
 	subsystems_.push_back(pointLightSystem_.get());
@@ -147,14 +159,14 @@ bool GraphicsSystem::Initialize(const GraphicsInitDesc& desc) {
 	// Toon Lightingシステム初期化
 	toonLightingSystem_ = std::make_unique<ToonLightingSystem>(*directX_);
 	if (!toonLightingSystem_->Initialize()) {
-		return failInitialization();
+		return failInitialization(L"ToonLightingSystem");
 	}
 	Graphics3D::Internal::SetToonLightingSystem(toonLightingSystem_.get());
 	subsystems_.push_back(toonLightingSystem_.get());
 
 	shadowMapSystem_ = std::make_unique<ShadowMapSystem>(*directX_);
 	if (!shadowMapSystem_->Initialize()) {
-		return failInitialization();
+		return failInitialization(L"ShadowMapSystem");
 	}
 
 	// GPU物理粒子はRendererより先にDispatchし、同一フレームの描画から参照できるようにする。
@@ -163,7 +175,7 @@ bool GraphicsSystem::Initialize(const GraphicsInitDesc& desc) {
 		*pipelineManager_,
 		*camera3DSystem_);
 	if (!gpuPhysicsParticleBackend_->Initialize()) {
-		return failInitialization();
+		return failInitialization(L"GpuPhysicsParticleBackend");
 	}
 	GpuCompute::Internal::SetPhysicsParticleBackend(gpuPhysicsParticleBackend_.get());
 	subsystems_.push_back(gpuPhysicsParticleBackend_.get());
@@ -171,7 +183,7 @@ bool GraphicsSystem::Initialize(const GraphicsInitDesc& desc) {
 	// Skyboxシステム初期化
 	skyboxSystem_ = std::make_unique<SkyboxSystem>(*directX_, *pipelineManager_);
 	if (!skyboxSystem_->Initialize()) {
-		return failInitialization();
+		return failInitialization(L"SkyboxSystem");
 	}
 	Graphics3D::Internal::SetSkyboxSystem(skyboxSystem_.get());
 	subsystems_.push_back(skyboxSystem_.get());
@@ -185,7 +197,7 @@ bool GraphicsSystem::Initialize(const GraphicsInitDesc& desc) {
 	};
 	renderer3D_ = std::make_unique<Renderer3D>(graphics3DContext);
 	if (!renderer3D_->Initialize()) {
-		return failInitialization();
+		return failInitialization(L"Renderer3D");
 	}
 	Graphics3D::Internal::SetRenderer3D(renderer3D_.get());
 	// サブシステムリストに追加
@@ -195,7 +207,9 @@ bool GraphicsSystem::Initialize(const GraphicsInitDesc& desc) {
 	Graphics2D::Internal::SetDirectXCore(directX_.get());
 	// 2Dカメラシステム初期化
 	camera2DSystem_ = std::make_unique<Camera2DSystem>(*directX_);
-	camera2DSystem_->Initialize();
+	if (!camera2DSystem_->Initialize()) {
+		return failInitialization(L"Camera2DSystem");
+	}
 	Graphics2D::Internal::SetCamera2DSystem(camera2DSystem_.get());
 	// サブシステムリストに追加
 	subsystems_.push_back(camera2DSystem_.get());
@@ -208,7 +222,7 @@ bool GraphicsSystem::Initialize(const GraphicsInitDesc& desc) {
 	};
 	renderer2D_ = std::make_unique<Renderer2D>(graphics2DContext);
 	if (!renderer2D_->Initialize()) {
-		return failInitialization();
+		return failInitialization(L"Renderer2D");
 	}
 	Graphics2D::Internal::SetRenderer2D(renderer2D_.get());
 	// サブシステムリストに追加
@@ -216,7 +230,9 @@ bool GraphicsSystem::Initialize(const GraphicsInitDesc& desc) {
 
 	// ImGuiシステムクラス初期化
 	imguiSystem_ = std::make_unique<ImGuiSystem>(*directX_, desc.windowHandle);
-	imguiSystem_->Initialize();
+	if (!imguiSystem_->Initialize()) {
+		return failInitialization(L"ImGuiSystem");
+	}
 	// サブシステムリストに追加
 	subsystems_.push_back(imguiSystem_.get());
 

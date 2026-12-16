@@ -171,14 +171,14 @@ void ModelManager::Finalize() {
 	models_.clear();
 }
 
-std::shared_ptr<ModelResource> ModelManager::Load(const std::filesystem::path& filePath) {
+std::shared_ptr<ModelResource> ModelManager::Load(const std::filesystem::path& filePath, bool keepGeometry) {
 	if (filePath.empty()) {
 		throw std::invalid_argument("Model path must not be empty.");
 	}
 
 	const auto path = std::filesystem::absolute(filePath).lexically_normal();
 	const std::string debugName = ToUtf8String(filePath);
-	if (const auto it = models_.find(path.native()); it != models_.end()) {
+	if (const auto it = models_.find(path.native()); it != models_.end() && (!keepGeometry || !it->second->meshes.front().positions.empty())) {
 		return it->second;
 	}
 
@@ -370,7 +370,14 @@ std::shared_ptr<ModelResource> ModelManager::Load(const std::filesystem::path& f
 		std::vector<DirectX::XMFLOAT3> positions;
 		positions.reserve(vertices.size());
 		for (const ModelVertex& vertex : vertices) {
-			positions.emplace_back(vertex.position.x, vertex.position.y, vertex.position.z);
+			const Vector3& p = vertex.position;
+			positions.emplace_back(p.x, p.y, p.z);
+			auto& bounds = model->bounds;
+			if (model->meshes.empty() && positions.size() == 1u) {
+				bounds = { p, p };
+			}
+			bounds.min = { std::min(bounds.min.x, p.x), std::min(bounds.min.y, p.y), std::min(bounds.min.z, p.z) };
+			bounds.max = { std::max(bounds.max.x, p.x), std::max(bounds.max.y, p.y), std::max(bounds.max.z, p.z) };
 		}
 
 		std::vector<DirectX::Meshlet> meshlets;
@@ -432,6 +439,25 @@ std::shared_ptr<ModelResource> ModelManager::Load(const std::filesystem::path& f
 		}
 
 		ModelMeshResource mesh{};
+		if (keepGeometry) {
+			mesh.positions.reserve(vertices.size());
+			for (const ModelVertex& vertex : vertices) {
+				mesh.positions.push_back(vertex.position);
+			}
+			// ASと同じ境界球で絞り込めるよう、三角形をMeshlet順に並べる。
+			mesh.indices.reserve(indices.size());
+			mesh.meshletIndexStarts.reserve(meshlets.size() + 1u);
+			for (const auto& meshlet : meshlets) {
+				mesh.meshletIndexStarts.push_back(static_cast<uint32_t>(mesh.indices.size()));
+				for (uint32_t i = 0; i < meshlet.PrimCount; ++i) {
+					const auto& triangle = meshletPrimitives[meshlet.PrimOffset + i];
+					mesh.indices.push_back(meshletVertexIndices[meshlet.VertOffset + triangle.i0]);
+					mesh.indices.push_back(meshletVertexIndices[meshlet.VertOffset + triangle.i1]);
+					mesh.indices.push_back(meshletVertexIndices[meshlet.VertOffset + triangle.i2]);
+				}
+			}
+			mesh.meshletIndexStarts.push_back(static_cast<uint32_t>(mesh.indices.size()));
+		}
 		mesh.vertexResource = CreateUploadBuffer(directX_, vertices);
 		mesh.meshletResource = CreateUploadBuffer(directX_, meshlets);
 		mesh.meshletVertexIndexResource = CreateUploadBuffer(directX_, meshletVertexIndices);
@@ -666,5 +692,5 @@ std::shared_ptr<ModelResource> ModelManager::Load(const std::filesystem::path& f
 		throw std::runtime_error("Model '" + debugName + "': no drawable triangle meshes were found.");
 	}
 
-	return models_.emplace(path.native(), std::move(model)).first->second;
+	return models_.insert_or_assign(path.native(), std::move(model)).first->second;
 }

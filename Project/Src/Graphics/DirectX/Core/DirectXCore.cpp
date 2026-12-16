@@ -79,7 +79,8 @@ DirectXCore::DirectXCore(
 
 DirectXCore::~DirectXCore() = default;
 
-bool DirectXCore::Initialize() {
+bool DirectXCore::Initialize(std::wstring& message) {
+	message.clear();
 	device_ = std::make_unique<Device>(gpuBasedValidationEnabled_);
 	command_ = std::make_unique<Command>(*device_);
 	descriptorHeapFactory_ = std::make_unique<DescriptorHeapFactory>(*device_);
@@ -107,8 +108,21 @@ bool DirectXCore::Initialize() {
 		*rtvManager_,
 		*srvUavManager_);
 
-	if (Device::InitializeResult::kSuccess != device_->Initialize()) {
+	switch (device_->Initialize()) {
+	case Device::InitializeResult::kFactoryCreateFailed:
+		message = L"DXGIの初期化に失敗しました。";
 		return false;
+	case Device::InitializeResult::kAdapterNotFound:
+		message = L"使用できるGPUが見つかりません。";
+		return false;
+	case Device::InitializeResult::kDeviceCreateFailed:
+		message = L"DirectX 12デバイスを作成できません。GPUとドライバーを確認してください。";
+		return false;
+	case Device::InitializeResult::kRequiredFeaturesUnsupported:
+		message = L"GPUの必須機能が不足しています。\nMesh Shader Tier 1、Shader Model 6.6、Resource Binding Tier 3が必要です。";
+		return false;
+	case Device::InitializeResult::kSuccess:
+		break;
 	}
 	if (!command_->Initialize()) {
 		return false;

@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <string>
 
 #include <d3d12.h>
 
@@ -58,7 +59,7 @@ namespace LGF {
 			bool gpuBasedValidationEnabled = false);
 		~DirectXCore();
 
-		bool Initialize();
+		bool Initialize(std::wstring& message);
 		bool BeginFrame();
 		void SetRenderTargets(std::span<RenderTexture* const> renderTextures, bool useDepthStencil = true);
 		void ClearRenderTargets(std::span<RenderTexture* const> renderTextures);

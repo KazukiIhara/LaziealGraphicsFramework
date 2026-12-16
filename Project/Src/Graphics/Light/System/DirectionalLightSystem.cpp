@@ -16,7 +16,8 @@ bool DirectionalLightSystem::Initialize() {
 }
 
 void DirectionalLightSystem::BeginFrame() {
-	light_ = DirectionalLight{};
+	// 原点を正面から見たとき、上面と手前の面に光が当たる向き。
+	light_ = DirectionalLight({ -0.45f, -1.0f, 0.35f });
 }
 
 void DirectionalLightSystem::EndFrame() {

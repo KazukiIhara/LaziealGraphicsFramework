@@ -1,6 +1,9 @@
 #include "FontManager.h"
 
+#include <Windows.h>
+
 #include <algorithm>
+#include <array>
 #include <format>
 #include <fstream>
 #include <stdexcept>
@@ -26,6 +29,27 @@
 
 using namespace LGF;
 
+std::filesystem::path LGF::FontUtility::GetDefaultFontPath() {
+	const std::filesystem::path projectFont = "Assets/Fonts/NotoSansJP/NotoSansJP-wght.ttf";
+	if (std::filesystem::is_regular_file(projectFont)) {
+		return projectFont;
+	}
+
+	// プロジェクトにフォントがない場合はWindowsの日本語フォントを優先する。
+	std::array<wchar_t, MAX_PATH> directory{};
+	const UINT length = GetWindowsDirectoryW(directory.data(), static_cast<UINT>(directory.size()));
+	if (length == 0u || length >= directory.size()) {
+		throw std::runtime_error("Failed to locate the Windows font directory.");
+	}
+	const auto fonts = std::filesystem::path(directory.data()) / "Fonts";
+	for (const auto* name : { "meiryo.ttc", "YuGothR.ttc", "segoeui.ttf" }) {
+		if (std::filesystem::is_regular_file(fonts / name)) {
+			return fonts / name;
+		}
+	}
+	throw std::runtime_error("Default font not found. Add Assets/Fonts/NotoSansJP/NotoSansJP-wght.ttf.");
+}
+
 namespace {
 
 	constexpr uint32_t kInitialAtlasSize = 256u;
@@ -40,7 +64,7 @@ namespace {
 		stbtt_fontinfo info{};
 		const int offset = stbtt_GetFontOffsetForIndex(resource.fileData.data(), 0);
 		if (offset < 0 || !stbtt_InitFont(&info, resource.fileData.data(), offset)) {
-			throw std::runtime_error("Font data is invalid or unsupported.");
+			throw std::runtime_error(std::format("Invalid or unsupported font '{}'.", ToUtf8String(resource.filePath)));
 		}
 		return info;
 	}
@@ -93,7 +117,7 @@ std::shared_ptr<FontResource> FontManager::Load(
 	}
 	const std::streamsize fileSize = stream.tellg();
 	if (fileSize <= 0) {
-		throw std::runtime_error("Font file is empty.");
+		throw std::runtime_error(std::format("Empty font file '{}'.", ToUtf8String(path)));
 	}
 	stream.seekg(0, std::ios::beg);
 
@@ -104,7 +128,7 @@ std::shared_ptr<FontResource> FontManager::Load(
 	if (!stream.read(
 		reinterpret_cast<char*>(resource->fileData.data()),
 		fileSize)) {
-		throw std::runtime_error("Failed to read font file.");
+		throw std::runtime_error(std::format("Failed to read font '{}'.", ToUtf8String(path)));
 	}
 
 	const stbtt_fontinfo info = CreateFontInfo(*resource);

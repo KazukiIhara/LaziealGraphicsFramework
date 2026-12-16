@@ -28,7 +28,7 @@ namespace LGF {
 
 	public:
 		Vector2 translation{};
-		float rotation{};
+		float rotation{}; // ラジアン
 		Vector2 size{};
 	};
 

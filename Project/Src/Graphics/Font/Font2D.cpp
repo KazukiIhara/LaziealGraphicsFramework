@@ -20,6 +20,21 @@ LGF::Font2D::Font2D(const std::filesystem::path& filePath, uint32_t pixelSize) :
 
 LGF::Font2D::~Font2D() = default;
 
+LGF::Font2D LGF::Font2D::Default(uint32_t pixelSize) {
+	return Font2D(FontUtility::GetDefaultFontPath(), pixelSize);
+}
+
+bool LGF::Font2D::TryLoad(const std::filesystem::path& filePath, std::string& error, uint32_t pixelSize) {
+	try {
+		*this = Font2D(filePath, pixelSize);
+		error.clear();
+		return true;
+	} catch (const std::exception& exception) {
+		error = exception.what();
+		return false;
+	}
+}
+
 void LGF::Font2D::Draw(
 	std::string_view text,
 	const Vector2& position,

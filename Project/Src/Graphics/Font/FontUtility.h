@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <cmath>
+#include <filesystem>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -9,6 +10,8 @@
 #include "LGF/Math/Vector2.h"
 
 namespace LGF::FontUtility {
+
+	std::filesystem::path GetDefaultFontPath();
 
 	inline bool IsValidAnchor(const Vector2& anchor) {
 		return std::isfinite(anchor.x) && std::isfinite(anchor.y) &&

@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <string>
 #include <string_view>
 
 #include "LGF/Graphics/Color.h"
@@ -36,6 +37,11 @@ namespace LGF {
 		/// <summary>パスからフォントを同期読み込み。失敗時は例外を送出</summary>
 		explicit Font3D(const std::filesystem::path& filePath, uint32_t pixelSize = 64u);
 		~Font3D();
+
+		/// <summary>標準フォントを指定したピクセルサイズで読み込む。</summary>
+		static Font3D Default(uint32_t pixelSize = 64u);
+		/// <summary>読み込み失敗時は元の内容を維持し、errorに理由を返す。</summary>
+		bool TryLoad(const std::filesystem::path& filePath, std::string& error, uint32_t pixelSize = 64u);
 
 		/// <summary>UTF-8文字列のanchor位置を3D空間上の指定座標へ合わせて描画</summary>
 		void Draw(
